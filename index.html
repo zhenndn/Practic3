@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Advanced A-Frame Game</title>
+
+  <!-- A-Frame -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+
+  <!-- Particle System -->
+  <script src="https://unpkg.com/aframe-particle-system-component@1.1.3/dist/aframe-particle-system-component.min.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      cursor: default;
+    }
+  </style>
+</head>
+
+<body>
+<a-scene>
+
+  <!-- ===== Assets ===== -->
+  <a-assets>
+    <!-- ТВОЙ mp3 файл -->
+    <audio id="collectAudio" src="free-sound-1674747538.mp3"></audio>
+  </a-assets>
+
+  <!-- ===== Свет ===== -->
+  <a-light type="ambient" intensity="0.7"></a-light>
+  <a-light type="directional" position="5 10 7" intensity="0.8"></a-light>
+
+  <!-- ===== Небо и пол ===== -->
+  <a-sky color="#87CEEB"></a-sky>
+  <a-plane rotation="-90 0 0"
+           width="50"
+           height="50"
+           color="#228B22">
+  </a-plane>
+
+  <!-- ===== Игрок ===== -->
+  <a-entity id="player"
+            camera
+            position="0 1.6 5"
+            wasd-controls
+            look-controls="pointerLockEnabled: false">
+    <a-cursor color="black"></a-cursor>
+  </a-entity>
+
+  <!-- ===== Движущийся объект ===== -->
+  <a-entity id="movingObj"
+            geometry="primitive: cone"
+            material="color: red"
+            position="0 2 -8"
+            animation="property: position; to: 5 2 -8; dur: 2000; loop: true; dir: alternate">
+  </a-entity>
+
+  <!-- ===== UI ===== -->
+  <a-text id="scoreText"
+          value="Score: 0"
+          position="-1 2 -3"
+          color="black"
+          scale="2 2 2">
+  </a-text>
+
+  <a-text id="timerText"
+          value="Time: 60"
+          position="1 2 -3"
+          color="red"
+          scale="2 2 2">
+  </a-text>
+
+</a-scene>
+
+<script>
+let score = 0;
+let timeLeft = 60;
+let gameActive = true;
+
+const scene = document.querySelector('a-scene');
+const player = document.querySelector('#player');
+const scoreText = document.querySelector('#scoreText');
+const timerText = document.querySelector('#timerText');
+const sound = document.querySelector('#collectAudio');
+
+// ===== Разблокировка аудио после первого клика =====
+document.body.addEventListener('click', function initAudio() {
+  sound.play().then(() => {
+    sound.pause();
+    sound.currentTime = 0;
+  }).catch(() => {});
+  document.body.removeEventListener('click', initAudio);
+});
+
+// ===== Рандомный спавн =====
+function spawnObjects() {
+  document.querySelectorAll('.collectible').forEach(el => el.remove());
+
+  for (let i = 0; i < 5; i++) {
+    const x = Math.random() * 20 - 10;
+    const z = Math.random() * -20;
+
+    const obj = document.createElement('a-sphere');
+    obj.setAttribute('class', 'collectible');
+    obj.setAttribute('radius', '0.5');
+    obj.setAttribute('color', 'yellow');
+    obj.setAttribute('position', `${x} 1 ${z}`);
+    obj.setAttribute('animation',
+      'property: rotation; to: 0 360 0; loop: true; dur: 2000');
+
+    scene.appendChild(obj);
+  }
+}
+
+// ===== Частицы =====
+function createExplosion(position) {
+  const explosion = document.createElement('a-entity');
+  explosion.setAttribute('position', position);
+  explosion.setAttribute('particle-system',
+    'preset: explosion; color: yellow');
+
+  scene.appendChild(explosion);
+
+  setTimeout(() => {
+    explosion.remove();
+  }, 800);
+}
+
+// ===== Проверка столкновения =====
+function checkCollision() {
+  if (!gameActive) return;
+
+  const playerBox = new THREE.Box3().setFromObject(player.object3D);
+  const collectibles = document.querySelectorAll('.collectible');
+
+  collectibles.forEach(obj => {
+    const objBox = new THREE.Box3().setFromObject(obj.object3D);
+
+    if (playerBox.intersectsBox(objBox)) {
+
+      // Частицы
+      createExplosion(obj.getAttribute('position'));
+
+      // Звук
+      sound.currentTime = 0;
+      sound.play();
+
+      // Удаление
+      obj.remove();
+
+      score++;
+      scoreText.setAttribute('value', 'Score: ' + score);
+    }
+  });
+}
+
+// ===== Таймер =====
+setInterval(() => {
+  if (!gameActive) return;
+
+  timeLeft--;
+  timerText.setAttribute('value', 'Time: ' + timeLeft);
+
+  if (timeLeft <= 0) {
+    endGame();
+  }
+}, 1000);
+
+// ===== Конец игры =====
+function endGame() {
+  gameActive = false;
+  alert("Game Over! Your score: " + score);
+
+  if (confirm("Restart game?")) {
+    restartGame();
+  }
+}
+
+// ===== Перезапуск =====
+function restartGame() {
+  score = 0;
+  timeLeft = 60;
+  gameActive = true;
+
+  scoreText.setAttribute('value', 'Score: 0');
+  timerText.setAttribute('value', 'Time: 60');
+
+  spawnObjects();
+}
+
+// ===== Компонент проверки =====
+AFRAME.registerComponent('collision-check', {
+  tick: function () {
+    checkCollision();
+  }
+});
+
+player.setAttribute('collision-check', '');
+
+// Первый запуск
+spawnObjects();
+
+</script>
+
+</body>
+</html>
